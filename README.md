@@ -1,8 +1,21 @@
 # AI Search Chat with PDF Citation Viewer
 
 A Perplexity-style AI chat interface with **complete PDF document ingestion and citation-based navigation**. Upload PDFs, ask questions, and get AI responses with clickable citations that open an interactive PDF viewer highlighting the exact source text.
+## 📸 Screenshots
 
+### Light Mode - Landing Page
+![Dark Mode Landing](./screenshots/dark-landing.png)
+
+### Dark Mode - Landing Page  
+![Light Mode Landing](./screenshots/light-landing.png)
+
+### Chat Interface with PDF Viewer
+![Chat with PDF Viewer](./screenshots/chat-pdf-viewer.png)
+
+### Dark Mode - Chat Interface
+![Dark Mode Chat](./screenshots/dark-chat.png)  
 ## 🎯 Key Features
+
 
 ### ✅ Complete PDF Ingestion Pipeline
 - **Automatic text extraction** from uploaded PDFs with page numbers
