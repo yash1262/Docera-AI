@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Frontend Debug Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .test-section { margin: 20px 0; padding: 15px; border: 1px solid #ccc; }
+        .citation { background: #f0f0f0; padding: 10px; margin: 5px 0; }
+        .error { color: red; }
+        .success { color: green; }
+    </style>
+</head>
+<body>
+    <h1>Frontend Debug Test</h1>
+    
+    <div class="test-section">
+        <h2>Test Chat API</h2>
+        <button onclick="testChat()">Test Chat Response</button>
+        <div id="chat-result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>Test Document API</h2>
+        <button onclick="testDocument()">Test Document Fetch</button>
+        <div id="doc-result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>Citations Found</h2>
+        <div id="citations-result"></div>
+    </div>
+
+    <script>
+        let foundCitations = [];
+        
+        async function testChat() {
+            const resultDiv = document.getElementById('chat-result');
+            resultDiv.innerHTML = 'Testing chat...';
+            
+            try {
+                const response = await fetch('http://localhost:8000/api/chat', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'text/event-stream'
+                    },
+                    body: JSON.stringify({
+                        message: 'What is this document about?',
+                        stream: true
+                    })
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let fullResponse = '';
+                foundCitations = [];
+                
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    
+                    const chunk = decoder.decode(value);
+                    const lines = chunk.split('\n');
+                    
+                    for (const line of lines) {
+                        if (line.startsWith('data: ')) {
+                            const data = line.slice(6);
+                            if (data === '[DONE]') continue;
+                            
+                            try {
+                                const parsed = JSON.parse(data);
+                                
+                                if (parsed.type === 'text') {
+                                    fullResponse += parsed.content;
+                                } else if (parsed.type === 'citation') {
+                                    foundCitations.push(parsed.content);
+                                    console.log('Citation found:', parsed.content);
+                                }
+                            } catch (e) {
+                                // Ignore parse errors
+                            }
+                        }
+                    }
+                }
+                
+                resultDiv.innerHTML = `
+                    <div class="success">✅ Chat response received</div>
+                    <div>Response length: ${fullResponse.length} characters</div>
+                    <div>Citations found: ${foundCitations.length}</div>
+                `;
+                
+                displayCitations();
+                
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">❌ Error: ${error.message}</div>`;
+            }
+        }
+        
+        async function testDocument() {
+            const resultDiv = document.getElementById('doc-result');
+            
+            if (foundCitations.length === 0) {
+                resultDiv.innerHTML = '<div class="error">No citations found. Run chat test first.</div>';
+                return;
+            }
+            
+            const citation = foundCitations[0];
+            const docId = citation.document_id;
+            
+            if (!docId) {
+                resultDiv.innerHTML = '<div class="error">No document_id in citation</div>';
+                return;
+            }
+            
+            resultDiv.innerHTML = `Testing document fetch for ID: ${docId}...`;
+            
+            try {
+                const response = await fetch(`http://localhost:8000/api/documents/${docId}`);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                
+                const doc = await response.json();
+                
+                resultDiv.innerHTML = `
+                    <div class="success">✅ Document fetched successfully</div>
+                    <div>Filename: ${doc.filename}</div>
+                    <div>Pages: ${doc.pages ? doc.pages.length : 0}</div>
+                    <div>First page content length: ${doc.pages && doc.pages[0] ? doc.pages[0].text_content.length : 0}</div>
+                `;
+                
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">❌ Error: ${error.message}</div>`;
+            }
+        }
+        
+        function displayCitations() {
+            const citationsDiv = document.getElementById('citations-result');
+            
+            if (foundCitations.length === 0) {
+                citationsDiv.innerHTML = '<div>No citations found</div>';
+                return;
+            }
+            
+            let html = '';
+            foundCitations.forEach((citation, index) => {
+                html += `
+                    <div class="citation">
+                        <strong>Citation ${index + 1}:</strong><br>
+                        ID: ${citation.id || 'MISSING'}<br>
+                        Document ID: ${citation.document_id || 'MISSING'}<br>
+                        Document Name: ${citation.document_name || 'MISSING'}<br>
+                        Page: ${citation.page_number || 'MISSING'}<br>
+                        Snippet: ${(citation.text_snippet || 'MISSING').substring(0, 100)}...
+                    </div>
+                `;
+            });
+            
+            citationsDiv.innerHTML = html;
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Viewer Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .test-section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
+        .success { background-color: #d4edda; border-color: #c3e6cb; }
+        .error { background-color: #f8d7da; border-color: #f5c6cb; }
+        .loading { background-color: #fff3cd; border-color: #ffeaa7; }
+        button { padding: 10px 20px; margin: 5px; cursor: pointer; }
+        #results { margin-top: 20px; }
+    </style>
+</head>
+<body>
+    <h1>PDF Viewer Frontend Test</h1>
+    
+    <div class="test-section">
+        <h3>Test 1: Document API Connectivity</h3>
+        <button onclick="testDocumentAPI()">Test Document API</button>
+        <div id="api-result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h3>Test 2: PDF Viewer Data Loading</h3>
+        <button onclick="testPDFViewerData()">Test PDF Data Loading</button>
+        <div id="pdf-result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h3>Test 3: Search Functionality</h3>
+        <input type="text" id="search-term" placeholder="Enter search term" value="findings">
+        <button onclick="testSearchFunctionality()">Test Search</button>
+        <div id="search-result"></div>
+    </div>
+    
+    <div id="results"></div>
+
+    <script>
+        const BASE_URL = 'http://localhost:8000';
+        
+        async function testDocumentAPI() {
+            const resultDiv = document.getElementById('api-result');
+            resultDiv.innerHTML = '<div class="loading">Testing API connectivity...</div>';
+            
+            try {
+                const response = await fetch(`${BASE_URL}/api/documents`);
+                const data = await response.json();
+                
+                if (response.ok && data.documents) {
+                    resultDiv.innerHTML = `
+                        <div class="success">
+                            ✅ API Connected Successfully<br>
+                            Documents available: ${data.documents.length}<br>
+                            ${data.documents.map(doc => `- ${doc.filename} (${doc.page_count} pages)`).join('<br>')}
+                        </div>
+                    `;
+                    return data.documents;
+                } else {
+                    throw new Error('No documents found');
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">❌ API Error: ${error.message}</div>`;
+                return null;
+            }
+        }
+        
+        async function testPDFViewerData() {
+            const resultDiv = document.getElementById('pdf-result');
+            resultDiv.innerHTML = '<div class="loading">Testing PDF data loading...</div>';
+            
+            try {
+                // First get documents
+                const docsResponse = await fetch(`${BASE_URL}/api/documents`);
+                const docsData = await docsResponse.json();
+                
+                if (!docsData.documents || docsData.documents.length === 0) {
+                    throw new Error('No documents available for testing');
+                }
+                
+                const firstDoc = docsData.documents[0];
+                
+                // Test document detail endpoint
+                const docResponse = await fetch(`${BASE_URL}/api/documents/${firstDoc.id}`);
+                const docData = await docResponse.json();
+                
+                if (docResponse.ok && docData.pages && docData.pages.length > 0) {
+                    const firstPage = docData.pages[0];
+                    const contentLength = firstPage.text_content ? firstPage.text_content.length : 0;
+                    
+                    resultDiv.innerHTML = `
+                        <div class="success">
+                            ✅ PDF Data Loading Works<br>
+                            Document: ${docData.filename}<br>
+                            Pages: ${docData.pages.length}<br>
+                            First page content: ${contentLength} characters<br>
+                            ${contentLength > 0 ? '✅ Content available for PDF viewer' : '❌ No content available'}
+                        </div>
+                    `;
+                    
+                    return { docId: firstDoc.id, docData };
+                } else {
+                    throw new Error('Document data not properly formatted');
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">❌ PDF Data Error: ${error.message}</div>`;
+                return null;
+            }
+        }
+        
+        async function testSearchFunctionality() {
+            const resultDiv = document.getElementById('search-result');
+            const searchTerm = document.getElementById('search-term').value;
+            
+            if (!searchTerm) {
+                resultDiv.innerHTML = '<div class="error">❌ Please enter a search term</div>';
+                return;
+            }
+            
+            resultDiv.innerHTML = '<div class="loading">Testing search functionality...</div>';
+            
+            try {
+                const response = await fetch(`${BASE_URL}/api/documents/search?q=${encodeURIComponent(searchTerm)}`);
+                const data = await response.json();
+                
+                if (response.ok && data.results) {
+                    const results = data.results;
+                    
+                    resultDiv.innerHTML = `
+                        <div class="success">
+                            ✅ Search Works<br>
+                            Query: "${searchTerm}"<br>
+                            Results found: ${results.length}<br>
+                            ${results.slice(0, 3).map((result, i) => 
+                                `[${i+1}] ${result.document_name} - Page ${result.page_number}`
+                            ).join('<br>')}
+                            ${results.length > 3 ? '<br>... and more' : ''}
+                        </div>
+                    `;
+                } else {
+                    throw new Error('Search failed or no results');
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">❌ Search Error: ${error.message}</div>`;
+            }
+        }
+        
+        // Auto-run basic connectivity test
+        window.onload = function() {
+            testDocumentAPI();
+        };
+    </script>
+</body>
+</html>
